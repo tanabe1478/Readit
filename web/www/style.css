@@ -235,6 +235,10 @@ textarea.input { resize: vertical; padding: var(--s-1) var(--s-2); }
 .guide { position: fixed; z-index: 25; padding: var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.5); overflow-y: auto; }
 #guide-main, #guide-after { display: flex; flex-direction: column; gap: var(--s-2); }
 #guide-form:empty { display: none; }
+.guide-detour-panel { flex: 0 0 min(26rem, 42vw); min-width: 0; overflow-y: auto; padding: var(--s-3); background: var(--panel); border-left: 1px solid var(--accent); }
+.guide-detour-panel textarea { width: 100%; }
+.guide-detour-panel pre { max-height: 9rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.guide-detour-panel .guide-answer { overflow-wrap: anywhere; }
 .guide-handle { cursor: move; flex-shrink: 0; user-select: none; }
 .guide-body, .guide-answer { white-space: pre-wrap; flex-shrink: 0; }
 .guide-question-text { color: var(--accent); white-space: pre-wrap; }

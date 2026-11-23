@@ -7,6 +7,23 @@ const step = (id, line, text, file = 'sample.py') => ({ id, title: id, body: '�
 
 test.describe('prepared tour', () => {
   test.use({ files: { 'sample.py': 'one = 1\ntwo = 2\nthree = 3\n' } });
+  test('selection detour answers in the side panel and returns to the same step', async ({ page, readit }) => {
+    const s = readit.socketPath;
+    const workspace = (await ok(s, 'readit_state')).workspace;
+    await ok(s, 'readit_guide_load', { workspace, id: 'tour', event_sequence: 0, steps: [step('one', 1, 'one = 1'), step('two', 2, 'two = 2')] });
+    await page.getByRole('button', { name: '選択箇所から寄り道' }).click();
+    const panel = page.getByRole('complementary', { name: '寄り道の質問' });
+    await expect(panel).toContainText('one = 1');
+    await panel.locator('textarea').fill('What is this?');
+    await panel.getByRole('button', { name: '送信' }).click();
+    const state = await ok(s, 'readit_state');
+    await ok(s, 'readit_guide_answer', { workspace, id: 'one', question_sequence: state.guide_event_sequence, body: 'An assignment.' });
+    await expect(panel).toContainText('An assignment.');
+    await panel.getByRole('button', { name: '本筋に戻る' }).click();
+    await expect(panel).toBeHidden();
+    await expect(page.locator('#guide')).not.toContainText('An assignment.');
+    expect((await ok(s, 'readit_state')).guide.id).toBe('one');
+  });
   test('prepared tour navigates offline and revises unread steps atomically', async ({ page, readit }) => {
     const s = readit.socketPath;
     const root = (await ok(s, 'readit_state')).workspace;

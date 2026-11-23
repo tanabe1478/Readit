@@ -151,6 +151,8 @@ python3 /absolute/path/to/Readit/tools/readit_wait.py --stop-when-idle
 
 「質問」で入力欄を開き、「送信」で1〜2,000文字の質問を送ります。空欄は送信しません。送信後は質問と回答待ち表示を残し、回答後は「追加で質問」できます。回答は最大4,000文字です。質問イベントには `question`、`expected_text`、行・列、`explanation`、`previous_question`、`previous_answer` が含まれます。終了解除やソース変更後、または別の質問への回答は拒否します。入力中のキャンセルでは送信せず元の説明へ戻ります。
 
+ツアー中にコードを選択し「選択箇所から寄り道」を押すと、右ペインで別の質問スレッドを開きます。`question` イベントに `detour: true` が付き、範囲と `expected_text` はステップのアンカーではなく選択したコードを指します。`readit_guide_answer` で回答し、ツアーを書き換える `readit_guide_revise` は使いません。必要なら `readit_pin` で根拠のコードを表示できます。「本筋に戻る」でスレッドを閉じ、範囲が有効なら選択位置に戻ります。通常のステップの質問・回答は変わりません。
+
 従来の固定補足を返す `detail` イベントは `question` に置き換えました。クライアントは質問を処理して `readit_guide_answer` を呼ぶ必要があります。LLMが接続されていない場合、回答は自動生成されません。
 
 ## 関連コードを横に固定

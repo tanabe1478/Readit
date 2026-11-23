@@ -180,6 +180,7 @@ fn prepare_guide(args : Json, in_tour? : Bool = true) -> Guide raise Failure {
     verifies,
     prediction_error: None,
     question_open: false,
+    detour: None,
     pending_question: None,
     question: None,
     answer: None,
@@ -605,7 +606,7 @@ fn guide_step(direction : Int, gate? : Bool = true) -> Unit {
     guide_response("next")
     return
   }
-  if reader.guide is Some(g) && g.question_open {
+  if reader.guide is Some(g) && (g.question_open || g.detour is Some(_)) {
     return
   }
   if gate && direction > 0 && reader.guide is Some(g) && prediction_pending(tour, g) {
@@ -715,6 +716,49 @@ fn open_guide_question() -> Unit {
 }
 
 ///|
+fn open_guide_detour() -> Unit {
+  guard reader.guide is Some(guide) && current_editor() is Some(ed) else {
+    return
+  }
+  if guide.pending_question is Some(_) ||
+    guide.question_open ||
+    guide.detour is Some(_) {
+    return
+  }
+  let (start, end) = ed.selection()
+  if start == end {
+    return
+  }
+  guide.detour = Some({
+    source: control_text(guide.path) catch {
+      _ => return
+    },
+    start,
+    end,
+    turns: [],
+  })
+  open_guide_question()
+}
+
+///|
+fn close_guide_detour() -> Unit {
+  guard reader.guide is Some(guide) && guide.detour is Some(detour) else {
+    return
+  }
+  guide.detour = None
+  guide.pending_question = None
+  guide.question_open = false
+  guide.question_error = None
+  if relocate(guide.path, detour.source, detour.start, detour.end)
+    is Some((text, start, end)) &&
+    current_editor() is Some(ed) {
+    ed.select(end, start)
+    request_reveal(@core.position_at(text, start).line, 2)
+  }
+  focus_editor()
+}
+
+///|
 fn submit_guide_question() -> Unit {
   validate_guide()
   guard reader.guide is Some(guide) else { return }
@@ -728,8 +772,33 @@ fn submit_guide_question() -> Unit {
     )
     return
   }
-  let start = @core.position_at(guide.source, guide.start)
-  let end = @core.position_at(guide.source, guide.end)
+  let (source, from, to, prior_question, prior_answer) = match guide.detour {
+    Some(d) => {
+      guard relocate(guide.path, d.source, d.start, d.end)
+        is Some((source, start, end)) else {
+        guide.question_error = Some(
+          "選択箇所が変わりました。本筋に戻って選び直してください。",
+        )
+        return
+      }
+      if d.turns.length() >= 20 {
+        guide.question_error = Some(
+          "この寄り道は20件まで質問できます。",
+        )
+        return
+      }
+      let prior = if d.turns.length() == 0 {
+        (None, None)
+      } else {
+        let (q, a) = d.turns[d.turns.length() - 1]
+        (Some(q), a)
+      }
+      (source, start, end, prior.0, prior.1)
+    }
+    None => (guide.source, guide.start, guide.end, guide.question, guide.answer)
+  }
+  let start = @core.position_at(source, from)
+  let end = @core.position_at(source, to)
   let optional = (value : String?) => {
     match value {
       Some(v) => Json::string(v)
@@ -746,15 +815,20 @@ fn submit_guide_question() -> Unit {
     "column": Json::number((start.character + 1).to_double()),
     "end_line": Json::number((end.line + 1).to_double()),
     "end_column": Json::number((end.character + 1).to_double()),
-    "expected_text": @core.slice(guide.source, guide.start, guide.end),
+    "expected_text": @core.slice(source, from, to),
     "title": guide.title,
     "explanation": guide.body,
-    "previous_question": optional(guide.question),
-    "previous_answer": optional(guide.answer),
+    "previous_question": optional(prior_question),
+    "previous_answer": optional(prior_answer),
+    "detour": Json::boolean(guide.detour is Some(_)),
   })
   guide.pending_question = Some(reader.guide_sequence)
-  guide.question = Some(question)
-  guide.answer = None
+  if guide.detour is Some(d) {
+    d.turns.push((question, None))
+  } else {
+    guide.question = Some(question)
+    guide.answer = None
+  }
   guide.question_open = false
   guide.question_error = None
   focus_editor()

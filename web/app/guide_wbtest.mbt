@@ -142,6 +142,39 @@ test "finishing the last step returns to the overview" {
 }
 
 ///|
+test "a detour asks about the editor selection without changing the tour or its discussion" {
+  fresh(sample)
+  assert_true(load_tour(three_steps()) is Ok(_))
+  let ed = current_editor().unwrap()
+  ed.select(3, 0)
+  act("guide-detour")
+  assert_true(render_guide_detour().unwrap().contains("<pre>one</pre>"))
+  fake_set_value("guide-question", "What is this name?")
+  act("guide-send")
+  let event = last_event("question").unwrap()
+  assert_eq(json_text(event, "expected_text"), Some("one"))
+  let sequence = event_sequence(event)
+  assert_true(mcp("readit_guide_answer", args({
+    "id": "one", "question_sequence": num(sequence), "body": "The first name.",
+  })) is Ok(_))
+  assert_true(render_guide_detour().unwrap().contains("The first name."))
+  act("guide-ask")
+  fake_set_value("guide-question", "What is its value?")
+  act("guide-send")
+  let followup = last_event("question").unwrap()
+  assert_eq(json_text(followup, "previous_answer"), Some("The first name."))
+  ed.select(0, 0)
+  act("guide-return")
+  assert_true(render_guide_detour() is None)
+  assert_eq(ed.selection(), (0, 3))
+  assert_eq(reader.tour.unwrap().index, 0)
+  assert_true(reader.guide.unwrap().question is None)
+  assert_true(mcp("readit_guide_answer", args({
+    "id": "one", "question_sequence": num(event_sequence(followup)), "body": "Late answer.",
+  })) is Err(_))
+}
+
+///|
 test "a question becomes an event, the answer returns to its bubble, and reopening the step keeps both" {
   fresh(sample)
   assert_true(

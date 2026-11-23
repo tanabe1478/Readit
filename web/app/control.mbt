@@ -407,6 +407,9 @@ fn control_sync(
       if target < 0 {
         fail("question no longer pending")
       }
+      if updated[target].detour is Some(_) {
+        fail("answer detours with readit_guide_answer; the tour is unchanged")
+      }
       if !refresh_guide_anchor(updated[target]) {
         fail("question source changed")
       }
@@ -506,7 +509,15 @@ fn control_sync(
       if !chars_within(answer, 4000) {
         fail("answer must contain 1..4000 characters")
       }
-      guide.answer = Some(answer)
+      if guide.detour is Some(d) {
+        guard relocate(guide.path, d.source, d.start, d.end) is Some(_) else {
+          fail("selected source changed")
+        }
+        let last = d.turns.length() - 1
+        d.turns[last] = (d.turns[last].0, Some(answer))
+      } else {
+        guide.answer = Some(answer)
+      }
       guide.pending_question = None
       js_set_value("guide-question", "")
       Ok(control_state())

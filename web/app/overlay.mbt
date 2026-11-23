@@ -103,7 +103,10 @@ priv struct GuideView {
 ///|
 fn render_guide() -> GuideView? {
   guard reader.guide is Some(guide) else { return None }
-  if reader.compare || reader.overview_visible || dialog_open() {
+  if reader.compare ||
+    reader.overview_visible ||
+    dialog_open() ||
+    guide.detour is Some(_) {
     return None
   }
   let anchor = guide_anchor(guide)
@@ -294,6 +297,13 @@ fn render_guide() -> GuideView? {
       },
     ),
   )
+  if current_editor() is Some(ed) &&
+    ed.has_selection() &&
+    !guide.question_open &&
+    guide.pending_question is None &&
+    guide.pending_next is None {
+    row.write_string(button("guide-detour", "選択箇所から寄り道"))
+  }
   row.write_string(button("guide-end", "終了"))
   row.write_string("</div>")
   Some({
@@ -304,6 +314,55 @@ fn render_guide() -> GuideView? {
     after: after_form.to_string() + row.to_string(),
     key,
   })
+}
+
+///|
+fn render_guide_detour() -> String? {
+  guard reader.guide is Some(g) && g.detour is Some(d) else { return None }
+  let out = StringBuilder()
+  out.write_string(
+    "<div class=\"row-buttons\">\{button("guide-return", "本筋に戻る")}</div>",
+  )
+  out.write_string(
+    "<h2>選択箇所から寄り道</h2><pre>\{e(@core.slice(d.source, d.start, d.end))}</pre>",
+  )
+  for turn in d.turns {
+    out.write_string(
+      "<div class=\"guide-question-text\">質問: \{e(turn.0)}</div>",
+    )
+    if turn.1 is Some(answer) {
+      out.write_string("<div class=\"guide-answer\">\{e(answer)}</div>")
+    }
+  }
+  if g.pending_question is Some(_) {
+    out.write_string(
+      caption(
+        "回答を待っています… AIが接続していなければ、チャットで質問への対応を依頼してください。",
+      ),
+    )
+  } else if g.question_open {
+    out.write_string(
+      "<textarea id=\"guide-question\" class=\"input\" rows=\"3\" placeholder=\"どの点が気になりますか？\"></textarea>",
+    )
+    if g.question_error is Some(err) {
+      out.write_string(caption(err))
+    }
+    out.write_string(
+      "<div class=\"row-buttons\">\{button("guide-send", "送信")}\{button("guide-cancel", "キャンセル")}</div>",
+    )
+  } else {
+    out.write_string(
+      button(
+        "guide-ask",
+        if d.turns.length() == 0 {
+          "質問"
+        } else {
+          "追加で質問"
+        },
+      ),
+    )
+  }
+  Some(out.to_string())
 }
 
 ///|

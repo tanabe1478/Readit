@@ -416,6 +416,8 @@ fn on_action(act : String, arg : String) -> Unit {
     "guide-back" => guide_step(-1)
     "guide-next" => guide_step(1)
     "guide-ask" => open_guide_question()
+    "guide-detour" => open_guide_detour()
+    "guide-return" => close_guide_detour()
     "guide-send" => submit_guide_question()
     "guide-cancel" => cancel_guide_question()
     "guide-end" => guide_response("end")
@@ -772,6 +774,9 @@ fn render() -> Unit {
       guide_visible.val = false
     }
   }
+  let detour = if overlay { None } else { render_guide_detour() }
+  show_region("guide-detour-panel", detour is Some(_))
+  js_set_html("guide-detour-panel", detour.unwrap_or(""))
   show_region("overlay", overlay)
   if reader.dialog is Some(_) {
     js_set_html("dialog-shell", render_dialog_shell())

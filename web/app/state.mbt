@@ -200,6 +200,14 @@ priv struct Snapshot {
 }
 
 ///|
+priv struct GuideDetour {
+  source : String
+  start : Int
+  end : Int
+  turns : Array[(String, String?)]
+}
+
+///|
 priv struct Guide {
   id : String
   root : String
@@ -222,6 +230,7 @@ priv struct Guide {
   mut question : String?
   mut answer : String?
   mut question_error : String?
+  mut detour : GuideDetour?
   mut pending_next : Double?
   /// Manual position after dragging, in viewport pixels.
   mut position : (Double, Double)?
